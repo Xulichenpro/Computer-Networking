@@ -27,7 +27,7 @@ public:
 
 private:
   Reassembler reassembler_;
-  Wrap32 zero_point_ {Wrap32(0)};
+  Wrap32 zero_point_ { Wrap32( 0 ) };
   bool syn_ {};
   bool fin_ {};
 };

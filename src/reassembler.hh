@@ -33,7 +33,7 @@ public:
 
   // How many bytes are stored in the Reassembler itself?
   uint64_t bytes_pending() const;
-  uint64_t get_next_index() const {return this->expected_next_indexed_; }
+  uint64_t get_next_index() const { return this->expected_next_indexed_; }
 
   // Access output stream reader
   Reader& reader() { return output_.reader(); }
@@ -42,9 +42,9 @@ public:
   // Access output stream writer, but const-only (can't write from outside)
   const Writer& writer() const { return output_.writer(); }
 
-  void close() {return this->output_.writer().close();}
+  void close() { return this->output_.writer().close(); }
 
-  void set_error() {return this->output_.set_error();}
+  void set_error() { return this->output_.set_error(); }
 
 private:
   ByteStream output_; // the Reassembler writes to this ByteStream
