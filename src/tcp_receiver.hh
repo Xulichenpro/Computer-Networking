@@ -4,6 +4,8 @@
 #include "tcp_receiver_message.hh"
 #include "tcp_sender_message.hh"
 
+#include <optional>
+
 class TCPReceiver
 {
 public:
@@ -27,7 +29,5 @@ public:
 
 private:
   Reassembler reassembler_;
-  Wrap32 zero_point_ { Wrap32( 0 ) };
-  bool syn_ {};
-  bool fin_ {};
+  std::optional<Wrap32> isn_ {};
 };

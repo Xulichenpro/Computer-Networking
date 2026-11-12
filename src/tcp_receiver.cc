@@ -1,60 +1,40 @@
 #include "tcp_receiver.hh"
 
-using namespace std;
+#include <algorithm>
+#include <utility>
 
 void TCPReceiver::receive( TCPSenderMessage message )
 {
-  // Your code here.
   if ( message.RST ) {
-    this->reassembler_.set_error();
-    this->reassembler_.close();
-    this->syn_ = false;
+    reader().set_error();
+    return;
+  }
+  if ( reader().has_error() || writer().is_closed() ) {
     return;
   }
 
-  if ( message.SYN ) {
-    this->zero_point_ = message.seqno;
-    this->syn_ = true;
-    this->fin_ = false;
+  if ( message.SYN && !isn_ ) {
+    isn_ = message.seqno;
+  }
+  if ( !isn_ || ( message.SYN && message.seqno != *isn_ ) ) {
+    return;
   }
 
-  if ( this->syn_ ) {
-    uint64_t first_index = message.seqno.unwrap( this->zero_point_, this->reassembler().get_next_index() + 1 ) - 1;
-    if ( message.SYN )
-      first_index = 0; // handle the overflow when receive both syn and payload
-    this->reassembler_.insert( first_index, message.payload, message.FIN );
+  // Absolute sequence number zero belongs to SYN, before the first stream byte.
+  const uint64_t checkpoint = writer().bytes_pushed() + 1;
+  const uint64_t payload_seqno = message.SYN ? 1 : message.seqno.unwrap( *isn_, checkpoint );
+  if ( payload_seqno != 0 ) {
+    reassembler_.insert( payload_seqno - 1, std::move( message.payload ), message.FIN );
   }
-
-  if ( message.FIN ) {
-    // this->reassembler_.close();
-    this->fin_ = true;
-  }
-
-  if ( this->syn_ && this->fin_ && !this->reassembler().get_next_index() && !this->reassembler_.bytes_pending() ) {
-    this->reassembler_.close();
-  }
-
-  this->send();
-
-  // if (this->writer().is_closed()){
-  //     this->syn_ = false;
-  // }
 }
 
 TCPReceiverMessage TCPReceiver::send() const
 {
-  optional<Wrap32> index {};
-  if ( this->syn_ ) {
-    index = Wrap32::wrap( this->reassembler().get_next_index() + 1, this->zero_point_ );
-    if ( this->fin_ && this->writer().is_closed() ) {
-      index = Wrap32::wrap( this->reassembler().get_next_index() + 2, this->zero_point_ );
-    }
+  std::optional<Wrap32> ackno;
+  if ( isn_ ) {
+    ackno = Wrap32::wrap( writer().bytes_pushed() + 1 + writer().is_closed(), *isn_ );
   }
 
-  uint16_t capacity = (uint16_t)( this->writer().available_capacity() );
-  if ( this->writer().available_capacity() > 65535 )
-    capacity = 65535;
-
-  TCPReceiverMessage message( index, capacity, this->reader().has_error() || this->writer().has_error() );
-  return message;
+  const auto window_size = static_cast<uint16_t>( std::min<uint64_t>( writer().available_capacity(), UINT16_MAX ) );
+  return { ackno, window_size, reader().has_error() };
 }

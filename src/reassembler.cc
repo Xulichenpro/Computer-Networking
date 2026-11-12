@@ -14,9 +14,8 @@ void Reassembler::insert( uint64_t first_index, string data, bool is_last_substr
   uint64_t capacity_index = this->writer().available_capacity() + this->expected_next_indexed_;
   if ( is_last_substring )
     this->last_index_ = last_index;
-  if ( capacity_index <= this->expected_next_indexed_ )
-    return;
 
+  // The capacity bounds still allow checking for an empty final substring at a full window.
   while ( sublen > 0 && next_buffer_index < min( capacity_index, last_index ) ) {
     auto it = this->buffer_.upper_bound( next_buffer_index );
     uint64_t next_key = -0;
