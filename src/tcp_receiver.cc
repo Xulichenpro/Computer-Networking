@@ -6,6 +6,7 @@ void TCPReceiver::receive( TCPSenderMessage message )
 {
   // Your code here.
   if (message.RST){
+    this->reassembler_.set_error();
     this->reassembler_.close();
     this->syn_ = false;
     return;
@@ -19,12 +20,17 @@ void TCPReceiver::receive( TCPSenderMessage message )
 
   if ((message.payload).size() && this->syn_) {
     uint64_t first_index = message.seqno.unwrap(this->zero_point_, this->reassembler().get_next_index() + 1) - 1;
+    if (message.SYN) first_index = 0;
     this->reassembler_.insert(first_index, message.payload, message.FIN);
   }
 
   if (message.FIN){
-    this->reassembler_.close();
+    //this->reassembler_.close();
     this->fin_ = true;
+  }
+
+  if (this->syn_ && this->fin_ && !this->reassembler().get_next_index() && !this->reassembler_.bytes_pending()){
+    this->reassembler_.close();
   }
 
   this->send();
@@ -39,7 +45,7 @@ TCPReceiverMessage TCPReceiver::send() const
   optional<Wrap32> index {};
   if (this->syn_){
     index = Wrap32::wrap(this->reassembler().get_next_index() + 1, this->zero_point_);
-    if (this->fin_){
+    if (this->fin_ && this->writer().is_closed()){
       index = Wrap32::wrap(this->reassembler().get_next_index() + 2, this->zero_point_);
     }
   }

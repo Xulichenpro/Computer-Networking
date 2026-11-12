@@ -44,6 +44,8 @@ public:
 
   void close() {return this->output_.writer().close();}
 
+  void set_error() {return this->output_.set_error();}
+
 private:
   ByteStream output_; // the Reassembler writes to this ByteStream
 
