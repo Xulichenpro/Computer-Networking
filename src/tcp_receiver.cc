@@ -18,9 +18,9 @@ void TCPReceiver::receive( TCPSenderMessage message )
     this->fin_ = false;
   }
 
-  if ((message.payload).size() && this->syn_) {
+  if ( this->syn_ ) {
     uint64_t first_index = message.seqno.unwrap(this->zero_point_, this->reassembler().get_next_index() + 1) - 1;
-    if (message.SYN) first_index = 0;
+    if (message.SYN) first_index = 0; //handle the overflow when receive both syn and payload 
     this->reassembler_.insert(first_index, message.payload, message.FIN);
   }
 
@@ -29,7 +29,7 @@ void TCPReceiver::receive( TCPSenderMessage message )
     this->fin_ = true;
   }
 
-  if (this->syn_ && this->fin_ && !this->reassembler().get_next_index() && !this->reassembler_.bytes_pending()){
+  if (this->syn_ && this->fin_ && message.seqno.get_raw_value() <= 1 ){
     this->reassembler_.close();
   }
 
