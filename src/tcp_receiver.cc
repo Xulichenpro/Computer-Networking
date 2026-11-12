@@ -5,11 +5,52 @@ using namespace std;
 void TCPReceiver::receive( TCPSenderMessage message )
 {
   // Your code here.
-  (void)message;
+  if (message.RST){
+    this->reassembler_.close();
+    this->syn_ = false;
+    return;
+  }
+
+  if (message.SYN){
+    this->zero_point_ = message.seqno;
+    this->syn_ = true;
+    this->fin_ = false;
+  }
+
+  if ((message.payload).size() && this->syn_) {
+    uint64_t first_index = message.seqno.unwrap(this->zero_point_, this->reassembler().get_next_index() + 1) - 1;
+    this->reassembler_.insert(first_index, message.payload, message.FIN);
+  }
+
+  if (message.FIN){
+    this->reassembler_.close();
+    this->fin_ = true;
+  }
+
+  this->send();
+
+  // if (this->writer().is_closed()){
+  //     this->syn_ = false;
+  // }
 }
 
 TCPReceiverMessage TCPReceiver::send() const
 {
-  // Your code here.
-  return {};
+  optional<Wrap32> index {};
+  if (this->syn_){
+    index = Wrap32::wrap(this->reassembler().get_next_index() + 1, this->zero_point_);
+    if (this->fin_){
+      index = Wrap32::wrap(this->reassembler().get_next_index() + 2, this->zero_point_);
+    }
+  }
+
+  uint16_t capacity = (uint16_t) (this->writer().available_capacity());
+  if (this->writer().available_capacity() > 65535) capacity = 65535;
+
+  TCPReceiverMessage message(
+    index,
+    capacity,
+    this->reader().has_error() || this->writer().has_error()
+  );
+  return message;
 }
