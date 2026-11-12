@@ -30,7 +30,7 @@ void TCPReceiver::receive( TCPSenderMessage message )
     this->fin_ = true;
   }
 
-  if ( this->syn_ && this->fin_ && message.seqno.get_raw_value() <= 1 ) {
+  if ( this->syn_ && this->fin_ && !this->reassembler().get_next_index() && !this->reassembler_.bytes_pending() ) {
     this->reassembler_.close();
   }
 
