@@ -77,7 +77,11 @@ private:
   uint64_t cur_index_ {};
   std::queue<TCPSenderMessage> unack_message_ {};
 
-  uint64_t receiver_window_size_ {};
+  uint64_t receiver_window_size_ {1};
+  uint64_t pre_window_size_ {1};
   uint64_t outstanding_seq_num_ {};
   uint64_t consecutive_retrans_num_ {};
+  
+  bool fin_sent_ {};
+  bool rst_set_ {};
 };
