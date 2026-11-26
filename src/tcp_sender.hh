@@ -6,31 +6,47 @@
 
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <list>
 #include <memory>
 #include <optional>
 #include <queue>
-#include <iostream>
 
 class Timer
 {
-  public:
-    Timer (uint64_t initial_RTO_ms) : rto_(initial_RTO_ms) {}
+public:
+  Timer( uint64_t initial_RTO_ms ) : rto_( initial_RTO_ms ) {}
 
-    void start() {running_ = true; ms_elapsed_ = 0;}
-    void stop() {running_ = false; ms_elapsed_ = 0;}
-    void tick(uint64_t ms) {if (running_ ) ms_elapsed_ += ms;}
+  void start()
+  {
+    running_ = true;
+    ms_elapsed_ = 0;
+  }
+  void stop()
+  {
+    running_ = false;
+    ms_elapsed_ = 0;
+  }
+  void tick( uint64_t ms )
+  {
+    if ( running_ )
+      ms_elapsed_ += ms;
+  }
 
-    bool is_running() const {return running_;}
-    bool is_expired() const {return ms_elapsed_ >= rto_ && running_;}
+  bool is_running() const { return running_; }
+  bool is_expired() const { return ms_elapsed_ >= rto_ && running_; }
 
-    uint64_t get_rto() const {return rto_;}
-    void set_rto(uint64_t rto) {if(!running_) rto_ = rto;}
-  
-  private:
-    bool running_ = false;
-    uint64_t ms_elapsed_ = 0;
-    uint64_t rto_;
+  uint64_t get_rto() const { return rto_; }
+  void set_rto( uint64_t rto )
+  {
+    if ( !running_ )
+      rto_ = rto;
+  }
+
+private:
+  bool running_ = false;
+  uint64_t ms_elapsed_ = 0;
+  uint64_t rto_;
 };
 
 class TCPSender
@@ -38,7 +54,7 @@ class TCPSender
 public:
   /* Construct TCP sender with given default Retransmission Timeout and possible ISN */
   TCPSender( ByteStream&& input, Wrap32 isn, uint64_t initial_RTO_ms )
-    : input_( std::move( input ) ), isn_( isn ), initial_RTO_ms_( initial_RTO_ms ), timer_(initial_RTO_ms)
+    : input_( std::move( input ) ), isn_( isn ), initial_RTO_ms_( initial_RTO_ms ), timer_( initial_RTO_ms )
   {}
 
   /* Generate an empty TCPSenderMessage */
@@ -71,17 +87,17 @@ private:
   Wrap32 isn_;
   uint64_t initial_RTO_ms_;
   Timer timer_;
-  
+
   uint64_t sender_base_ {};
   uint64_t unack_length_ {};
   uint64_t cur_index_ {};
   std::queue<TCPSenderMessage> unack_message_ {};
 
-  uint64_t receiver_window_size_ {1};
-  uint64_t pre_window_size_ {1};
+  uint64_t receiver_window_size_ { 1 };
+  uint64_t pre_window_size_ { 1 };
   uint64_t outstanding_seq_num_ {};
   uint64_t consecutive_retrans_num_ {};
-  
+
   bool fin_sent_ {};
   bool rst_set_ {};
 };
