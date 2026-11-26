@@ -90,17 +90,21 @@ void TCPSender::receive( const TCPReceiverMessage& msg )
 {
   // Your code here.
   uint64_t ackno = 0;
+  receiver_window_size_ = msg.window_size;
   if (msg.ackno.has_value()) {
     ackno = msg.ackno->unwrap(isn_, sender_base_);
   }
   else {
     return;
   }
-
-  receiver_window_size_ = msg.window_size;
+  
   if (ackno < sender_base_) {
     return;
   }
+
+  timer_.stop();
+  timer_.set_rto(initial_RTO_ms_);
+  consecutive_retrans_num_ = 0;
   
   while(!unack_message_.empty()){
     TCPSenderMessage message = unack_message_.front();
@@ -110,10 +114,14 @@ void TCPSender::receive( const TCPReceiverMessage& msg )
     unack_message_.pop();
     input_.reader().pop(message.payload.size());
     unack_length_ -= message.sequence_length();
+    sender_base_ += message.sequence_length();
     cur_index_ -= (message.payload.size());
     outstanding_seq_num_ --;
   }
-  sender_base_ = ackno;
+
+  if (!unack_message_.empty()){
+    timer_.start();
+  }
 }
 
 void TCPSender::tick( uint64_t ms_since_last_tick, const TransmitFunction& transmit )
