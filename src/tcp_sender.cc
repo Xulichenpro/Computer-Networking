@@ -6,19 +6,19 @@ using namespace std;
 uint64_t TCPSender::sequence_numbers_in_flight() const
 {
   // Your code here.
-  return {};
+  return this->outstanding_seq_num_;
 }
 
 uint64_t TCPSender::consecutive_retransmissions() const
 {
   // Your code here.
-  return {};
+  return this->consecutive_retrans_num_;
 }
 
 void TCPSender::push( const TransmitFunction& transmit )
 {
   // Your code here.
-  (void)transmit;
+  
 }
 
 TCPSenderMessage TCPSender::make_empty_message() const
