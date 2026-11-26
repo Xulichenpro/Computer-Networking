@@ -6,7 +6,7 @@ using namespace std;
 uint64_t TCPSender::sequence_numbers_in_flight() const
 {
   // Your code here.
-  return this->outstanding_seq_num_;
+  return this->unack_length_;
 }
 
 uint64_t TCPSender::consecutive_retransmissions() const
@@ -18,25 +18,118 @@ uint64_t TCPSender::consecutive_retransmissions() const
 void TCPSender::push( const TransmitFunction& transmit )
 {
   // Your code here.
+  uint64_t buf_size = input_.get_buffer_size();
+  string payload = string(reader().peek());;
   
+  if (!receiver_window_size_){
+    TCPSenderMessage message {
+      Wrap32::wrap(sender_base_ + unack_length_ ,isn_),
+      !sender_base_ && !unack_length_,
+      payload.substr(cur_index_, 1),
+      false,
+      false,
+    };
+
+    transmit(message);
+    outstanding_seq_num_ ++;
+    unack_message_.push(message);
+    if (!timer_.is_running()){
+      timer_.start();
+    }
+
+    cur_index_ += payload.substr(cur_index_, 1).size();
+    unack_length_ += message.sequence_length();
+    receiver_window_size_ --; 
+    return;
+  }
+  
+  while (buf_size && receiver_window_size_) {
+    uint64_t payload_size = min(buf_size, 
+                                min(receiver_window_size_, TCPConfig::MAX_PAYLOAD_SIZE));
+
+    TCPSenderMessage message {
+      Wrap32::wrap(sender_base_ + unack_length_ ,isn_),
+      !sender_base_ && !unack_length_,
+      payload.substr(cur_index_, payload_size),
+      false,
+      false,
+    };
+
+    transmit(message);
+    outstanding_seq_num_ ++;
+    unack_message_.push(message);
+    if (!timer_.is_running()){
+      timer_.start();
+    }
+    
+    cur_index_ += payload_size;
+    unack_length_ += message.sequence_length();
+    buf_size -= payload_size;
+    receiver_window_size_ -= payload_size;
+  }
 }
 
 TCPSenderMessage TCPSender::make_empty_message() const
 {
   // Your code here.
-  return {};
+  return {
+      Wrap32::wrap(sender_base_ + unack_length_ ,isn_),
+      false,
+      "",
+      false,
+      false,
+    };
 }
 
 void TCPSender::receive( const TCPReceiverMessage& msg )
 {
   // Your code here.
-  (void)msg;
+  uint64_t ackno = 0;
+  if (msg.ackno.has_value()) {
+    ackno = msg.ackno->unwrap(isn_, sender_base_);
+  }
+  else {
+    return;
+  }
+
+  receiver_window_size_ = msg.window_size;
+  if (ackno < sender_base_) {
+    return;
+  }
+  
+  while(!unack_message_.empty()){
+    TCPSenderMessage message = unack_message_.front();
+    if (message.sequence_length() + sender_base_ > ackno){
+      break;
+    }
+    unack_message_.pop();
+    input_.reader().pop(message.payload.size());
+    unack_length_ -= message.sequence_length();
+    cur_index_ -= (message.payload.size());
+    outstanding_seq_num_ --;
+  }
+  sender_base_ = ackno;
 }
 
 void TCPSender::tick( uint64_t ms_since_last_tick, const TransmitFunction& transmit )
 {
   // Your code here.
-  (void)ms_since_last_tick;
-  (void)transmit;
-  (void)initial_RTO_ms_;
+  if (!timer_.is_running()){
+    return ;
+  }
+
+  timer_.tick(ms_since_last_tick);
+  if (timer_.is_expired()){
+    timer_.stop();
+    TCPSenderMessage message = unack_message_.front();
+    message.SYN = false;
+    if (!receiver_window_size_){  
+      uint64_t rto = timer_.get_rto();
+      timer_.set_rto(rto << 1);     
+      consecutive_retrans_num_ ++;
+    }
+
+    transmit(message);
+    timer_.start();  
+  }
 }
