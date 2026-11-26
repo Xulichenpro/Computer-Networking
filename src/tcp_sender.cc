@@ -18,8 +18,9 @@ uint64_t TCPSender::consecutive_retransmissions() const
 void TCPSender::push( const TransmitFunction& transmit )
 {
   // Your code here.
-  uint64_t buf_size = input_.get_buffer_size();
-  string payload = string(reader().peek());;
+  
+  string payload = string(reader().peek());
+  uint64_t buf_size = payload.size() - cur_index_;
   
   if (!receiver_window_size_){
     TCPSenderMessage message {
@@ -37,9 +38,8 @@ void TCPSender::push( const TransmitFunction& transmit )
       timer_.start();
     }
 
-    cur_index_ += payload.substr(cur_index_, 1).size();
-    unack_length_ += message.sequence_length();
-    receiver_window_size_ --; 
+    cur_index_ += message.payload.size();
+    unack_length_ += message.sequence_length(); 
     return;
   }
   
@@ -55,6 +55,11 @@ void TCPSender::push( const TransmitFunction& transmit )
       false,
     };
 
+    std::cerr << "buffered: " << buf_size
+     << ", peek: " << reader().peek()
+     << ", sending: " << message.payload
+     << ", cur_index: " << cur_index_
+     << endl;
     transmit(message);
     outstanding_seq_num_ ++;
     unack_message_.push(message);
@@ -62,10 +67,10 @@ void TCPSender::push( const TransmitFunction& transmit )
       timer_.start();
     }
     
-    cur_index_ += payload_size;
+    cur_index_ += message.payload.size();
     unack_length_ += message.sequence_length();
-    buf_size -= payload_size;
-    receiver_window_size_ -= payload_size;
+    buf_size -= message.payload.size();
+    receiver_window_size_ -= message.payload.size();
   }
 }
 
@@ -122,7 +127,7 @@ void TCPSender::tick( uint64_t ms_since_last_tick, const TransmitFunction& trans
   if (timer_.is_expired()){
     timer_.stop();
     TCPSenderMessage message = unack_message_.front();
-    message.SYN = false;
+
     if (!receiver_window_size_){  
       uint64_t rto = timer_.get_rto();
       timer_.set_rto(rto << 1);     
