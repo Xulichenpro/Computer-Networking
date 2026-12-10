@@ -1,4 +1,5 @@
 #include "socket.hh"
+#include "tcp_minnow_socket.hh"
 
 #include <cstdlib>
 #include <format>
@@ -10,7 +11,7 @@ using namespace std;
 
 void get_URL( const string& host, const string& path )
 {
-  auto tcp = make_unique<TCPSocket>();
+  auto tcp = make_unique<CS144TCPSocket>();
   auto destination_addr = make_unique<Address>( host, "http" );
 
   tcp->connect( *destination_addr );
